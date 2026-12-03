@@ -19,9 +19,11 @@ from homeassistant.components.recorder.statistics import (
 )
 from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
+from homeassistant.util.unit_conversion import EnergyConverter
 
 from .api import STANDBY_INTERVALS, ObiEnergyTrackerAPI
 from .const import CONF_SCOPED_IDS, DOMAIN, LIVE_TIMEOUT
@@ -59,6 +61,23 @@ class ObiEnergyTrackerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._prices: dict[str, float] = {}
         self._firmware_data: dict[str, Any] | None = None
         self._feed_in_last: float = 0.0
+        # Registry id of the bridge device, set in async_setup_entry.
+        self.bridge_device_id: str | None = None
+
+    def sensor_device_info(self) -> DeviceInfo:
+        """Return the DeviceInfo of the energy tracker sensor device.
+
+        The sensor is linked to its bridge by the bridge's device registry id
+        (via_device_id); the (domain, identifier) via_device form is deprecated
+        since HA 2026.12 and stops working in 2027.8.
+        """
+        return DeviceInfo(
+            identifiers={(DOMAIN, self.api.device_id or "sensor")},
+            name="OBI Energy Tracker Sensor",
+            manufacturer="OBI",
+            model="Energy Tracker Sensor",
+            via_device_id=self.bridge_device_id,
+        )
 
     def scoped_unique_id(self, base: str) -> str:
         """Return an entity unique ID, suffixed with the sensor ID if needed.
@@ -260,6 +279,7 @@ class ObiEnergyTrackerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     name="OBI Energy Consumption",
                     source=DOMAIN,
                     statistic_id=consumption_id,
+                    unit_class=EnergyConverter.UNIT_CLASS,
                     unit_of_measurement=UnitOfEnergy.WATT_HOUR,
                 ),
                 consumption_stats,
@@ -283,6 +303,7 @@ class ObiEnergyTrackerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             name="OBI Energy Consumption Cost",
                             source=DOMAIN,
                             statistic_id=cost_id,
+                            unit_class=None,
                             unit_of_measurement="EUR",
                         ),
                         cost_stats,
@@ -313,6 +334,7 @@ class ObiEnergyTrackerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         name="OBI Energy Feed-in",
                         source=DOMAIN,
                         statistic_id=feed_in_id,
+                        unit_class=EnergyConverter.UNIT_CLASS,
                         unit_of_measurement=UnitOfEnergy.WATT_HOUR,
                     ),
                     feed_in_stats,

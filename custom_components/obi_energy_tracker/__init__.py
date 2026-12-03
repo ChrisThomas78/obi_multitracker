@@ -76,7 +76,7 @@ async def async_setup_entry(
     if api.bridge_id:
         device_reg = dr.async_get(hass)
         device_info = coordinator.data.get("device") or {}
-        device_reg.async_get_or_create(
+        bridge_device = device_reg.async_get_or_create(
             config_entry_id=entry.entry_id,
             identifiers={(DOMAIN, api.bridge_id)},
             name="OBI Energy Tracker Bridge",
@@ -85,6 +85,7 @@ async def async_setup_entry(
             sw_version=device_info.get("firmwareVersion"),
             hw_version=device_info.get("hardwareVersion"),
         )
+        coordinator.bridge_device_id = bridge_device.id
 
     # Launch background import of historical statistics for HA Energy Dashboard
     entry.async_create_background_task(
